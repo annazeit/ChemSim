@@ -1,25 +1,20 @@
 # ChemSim
 simple chemical molecule simulation
 
-## Run the app
+**Use the app:** https://annazeit.github.io/ChemSim/
 
-In this folder, run:
+## Run it on your own computer
 
 ```bash
 python -m http.server
 ```
 
-Then open http://localhost:8000 in a browser. (On some computers the command is
-`python3` instead of `python`.) You need an internet connection, because the page
-downloads Three.js.
-
-Double-clicking `index.html` no longer works. The code is now split into
-JavaScript modules, and browsers refuse to load modules from a page opened
-straight from a folder (`file://`). They only load them from a web server.
+Then open http://localhost:8000. Double-clicking `index.html` doesn't work,
+because browsers only load JavaScript modules from a web server.
 
 ## Run the tests
 
-You need Node.js, but there is nothing to install:
+With Node.js installed:
 
 ```bash
 npm test
