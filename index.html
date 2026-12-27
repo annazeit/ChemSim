@@ -40,33 +40,34 @@
 // Elements 1 to 36, leaving out Sc to Zn.
 // outer = number of outer electrons
 // en    = Pauling electronegativity (null means there is no value)
+// metal = true for metals. B, Si, Ge and As are treated as non-metals.
 const ELEMENTS = {
-  H:  { name: "Hydrogen",   outer: 1, en: 2.20 },
-  He: { name: "Helium",     outer: 2, en: null },
-  Li: { name: "Lithium",    outer: 1, en: 0.98 },
-  Be: { name: "Beryllium",  outer: 2, en: 1.57 },
-  B:  { name: "Boron",      outer: 3, en: 2.04 },
-  C:  { name: "Carbon",     outer: 4, en: 2.55 },
-  N:  { name: "Nitrogen",   outer: 5, en: 3.04 },
-  O:  { name: "Oxygen",     outer: 6, en: 3.44 },
-  F:  { name: "Fluorine",   outer: 7, en: 3.98 },
-  Ne: { name: "Neon",       outer: 8, en: null },
-  Na: { name: "Sodium",     outer: 1, en: 0.93 },
-  Mg: { name: "Magnesium",  outer: 2, en: 1.31 },
-  Al: { name: "Aluminium",  outer: 3, en: 1.61 },
-  Si: { name: "Silicon",    outer: 4, en: 1.90 },
-  P:  { name: "Phosphorus", outer: 5, en: 2.19 },
-  S:  { name: "Sulfur",     outer: 6, en: 2.58 },
-  Cl: { name: "Chlorine",   outer: 7, en: 3.16 },
-  Ar: { name: "Argon",      outer: 8, en: null },
-  K:  { name: "Potassium",  outer: 1, en: 0.82 },
-  Ca: { name: "Calcium",    outer: 2, en: 1.00 },
-  Ga: { name: "Gallium",    outer: 3, en: 1.81 },
-  Ge: { name: "Germanium",  outer: 4, en: 2.01 },
-  As: { name: "Arsenic",    outer: 5, en: 2.18 },
-  Se: { name: "Selenium",   outer: 6, en: 2.55 },
-  Br: { name: "Bromine",    outer: 7, en: 2.96 },
-  Kr: { name: "Krypton",    outer: 8, en: 3.00 }
+  H:  { name: "Hydrogen",   outer: 1, en: 2.20, metal: false },
+  He: { name: "Helium",     outer: 2, en: null, metal: false },
+  Li: { name: "Lithium",    outer: 1, en: 0.98, metal: true },
+  Be: { name: "Beryllium",  outer: 2, en: 1.57, metal: true },
+  B:  { name: "Boron",      outer: 3, en: 2.04, metal: false },
+  C:  { name: "Carbon",     outer: 4, en: 2.55, metal: false },
+  N:  { name: "Nitrogen",   outer: 5, en: 3.04, metal: false },
+  O:  { name: "Oxygen",     outer: 6, en: 3.44, metal: false },
+  F:  { name: "Fluorine",   outer: 7, en: 3.98, metal: false },
+  Ne: { name: "Neon",       outer: 8, en: null, metal: false },
+  Na: { name: "Sodium",     outer: 1, en: 0.93, metal: true },
+  Mg: { name: "Magnesium",  outer: 2, en: 1.31, metal: true },
+  Al: { name: "Aluminium",  outer: 3, en: 1.61, metal: true },
+  Si: { name: "Silicon",    outer: 4, en: 1.90, metal: false },
+  P:  { name: "Phosphorus", outer: 5, en: 2.19, metal: false },
+  S:  { name: "Sulfur",     outer: 6, en: 2.58, metal: false },
+  Cl: { name: "Chlorine",   outer: 7, en: 3.16, metal: false },
+  Ar: { name: "Argon",      outer: 8, en: null, metal: false },
+  K:  { name: "Potassium",  outer: 1, en: 0.82, metal: true },
+  Ca: { name: "Calcium",    outer: 2, en: 1.00, metal: true },
+  Ga: { name: "Gallium",    outer: 3, en: 1.81, metal: true },
+  Ge: { name: "Germanium",  outer: 4, en: 2.01, metal: false },
+  As: { name: "Arsenic",    outer: 5, en: 2.18, metal: false },
+  Se: { name: "Selenium",   outer: 6, en: 2.55, metal: false },
+  Br: { name: "Bromine",    outer: 7, en: 2.96, metal: false },
+  Kr: { name: "Krypton",    outer: 8, en: 3.00, metal: false }
 };
 
 // ---------- Table of shapes ----------
@@ -78,7 +79,21 @@ const SHAPES = [
   { outerAtoms: 2, lonePairs: 2, name: "v-shape",         angle: 104.5 }
 ];
 
+// ---------- Known molecules ----------
+// Molecules that don't fit the table above, each with its own angle.
+// Written as: central atom, outer atom, number of outer atoms.
+const KNOWN_MOLECULES = {
+  SO2: { lonePairs: 1, name: "v-shape", angle: 119 }
+};
+
+// ---------- Lists used by the checks ----------
+const ALWAYS_IONIC_METALS = ["Li", "Na", "K", "Mg", "Ca"];   // with any non-metal
+const GIANT_PAIRS = ["SiC", "BN", "AlN", "AlP", "GaN", "GaP", "GaAs"];
+const H_AND_HALOGENS = ["H", "F", "Cl", "Br"];
+const TWO_ATOM_EXCEPTIONS = ["CO", "NO"];
+
 const IONIC = "Ionic - not a molecule";
+const GIANT = "Giant structure - not a small molecule";
 const NOT_SUPPORTED = "Not supported yet";
 
 // ---------- Subscripts ----------
@@ -111,59 +126,114 @@ function countAtoms(formula) {
   return counts;
 }
 
-// ---------- Steps 1 to 6: work out the shape ----------
+// ---------- Check 1: bond type ----------
+// Gives "ionic", "covalent", or null if we can't say.
+function findBondType(first, second, enDifference) {
+  const metal1 = ELEMENTS[first].metal;
+  const metal2 = ELEMENTS[second].metal;
+  if (metal1 && metal2) return null;             // two metals
+  if (!metal1 && !metal2) return "covalent";     // two non-metals
+
+  // One metal and one non-metal.
+  const metal = metal1 ? first : second;
+  if (ALWAYS_IONIC_METALS.includes(metal)) return "ionic";
+  return enDifference > 1.7 ? "ionic" : "covalent";   // Be, Al or Ga
+}
+
+// ---------- Check 2: giant structures ----------
+function isGiant(first, second, counts) {
+  // Any compound of Si or Ge with O, S or Se, whatever the numbers.
+  const hasSiOrGe = ["Si", "Ge"].some(symbol => symbol in counts);
+  const hasOSOrSe = ["O", "S", "Se"].some(symbol => symbol in counts);
+  if (hasSiOrGe && hasOSOrSe) return true;
+
+  // One of the listed pairs, with one atom of each.
+  return counts[first] === 1 && counts[second] === 1 &&
+         isInList(GIANT_PAIRS, first, second);
+}
+
+// Is this pair in the list, written either way round?
+function isInList(list, first, second) {
+  return list.includes(first + second) || list.includes(second + first);
+}
+
+// ---------- Work out the answer ----------
 // Gives back { message } if there is no shape to draw,
 // otherwise an object describing the shape.
+// Either one may also have a note about the 1.7 rule.
 function analyse(typedFormula) {
-  // Step 1: count the atoms. There must be exactly two different elements.
+  // Count the atoms. There must be exactly two different elements.
   const counts = countAtoms(toNormalDigits(typedFormula.trim()));
   if (counts === null) return { message: NOT_SUPPORTED };
   const symbols = Object.keys(counts);
   if (symbols.length !== 2) return { message: NOT_SUPPORTED };
   const [first, second] = symbols;
 
-  // Step 2: electronegativity difference.
+  // Find the electronegativity difference.
   const en1 = ELEMENTS[first].en;
   const en2 = ELEMENTS[second].en;
   if (en1 === null || en2 === null) return { message: NOT_SUPPORTED };
   // Round to 2 decimal places, because computers make tiny decimal errors.
   const enDifference = Number(Math.abs(en1 - en2).toFixed(2));
-  if (enDifference > 1.7) return { message: IONIC };
 
-  // Step 3: only two atoms, so the shape must be linear.
+  // Check 1: bond type.
+  const bondType = findBondType(first, second, enDifference);
+  if (bondType === null) return { message: NOT_SUPPORTED };
+
+  // Compare it with the simple 1.7 rule, and add a note if they disagree.
+  const simpleRule = enDifference > 1.7 ? "ionic" : "covalent";
+  const note = simpleRule === bondType ? "" :
+    "The 1.7 rule predicts " + simpleRule + ", but this is actually " + bondType + ".";
+
+  if (bondType === "ionic") return { message: IONIC, note };
+
+  // Check 2: giant structures.
+  if (isGiant(first, second, counts)) return { message: GIANT, note };
+
+  // Check 3: only two atoms. Linear, but only for pairs we know are allowed.
   if (counts[first] === 1 && counts[second] === 1) {
-    return { twoAtoms: true, shape: "linear", enDifference };
+    const allowed =
+      (H_AND_HALOGENS.includes(first) && H_AND_HALOGENS.includes(second)) ||
+      isInList(TWO_ATOM_EXCEPTIONS, first, second);
+    if (!allowed) return { message: NOT_SUPPORTED, note };
+    return { twoAtoms: true, shape: "linear", enDifference, note };
   }
 
-  // Step 4: the central atom is the element that appears once. Never H.
+  // Larger molecules: the central atom is the element that appears once. Never H.
   let central, outer;
   if (counts[first] === 1)       { central = first;  outer = second; }
   else if (counts[second] === 1) { central = second; outer = first; }
-  else return { message: NOT_SUPPORTED };
-  if (central === "H") return { message: NOT_SUPPORTED };
+  else return { message: NOT_SUPPORTED, note };
+  if (central === "H") return { message: NOT_SUPPORTED, note };
 
-  // Step 5: lone pairs on the central atom.
+  // Check 4: how many of the central atom's electrons does each outer atom use?
   const outerAtoms = counts[outer];
   const usedByEach = outer === "H" ? 1 : 8 - ELEMENTS[outer].outer;
+  // 3 or more is not supported. This stops N2O being drawn with O in the centre.
+  if (usedByEach >= 3) return { message: NOT_SUPPORTED, note };
   // An outer atom that uses no electrons (Kr) makes no bond at all.
-  if (usedByEach === 0) return { message: NOT_SUPPORTED };
+  if (usedByEach === 0) return { message: NOT_SUPPORTED, note };
+
+  // Lone pairs on the central atom.
   const lonePairs = (ELEMENTS[central].outer - outerAtoms * usedByEach) / 2;
 
-  // Step 6: look for a matching row in the table of shapes.
-  // Negative or non-whole lone pairs never match, so they are "not supported".
-  const row = SHAPES.find(s => s.outerAtoms === outerAtoms && s.lonePairs === lonePairs);
-  if (!row) return { message: NOT_SUPPORTED };
+  // Check 5: is it a known molecule? If not, look for a matching row in the
+  // table of shapes. Negative or non-whole lone pairs never match a row.
+  const row = KNOWN_MOLECULES[central + outer + outerAtoms] ||
+    SHAPES.find(s => s.outerAtoms === outerAtoms && s.lonePairs === lonePairs);
+  if (!row) return { message: NOT_SUPPORTED, note };
 
   return {
     twoAtoms: false, shape: row.name, angle: row.angle,
-    bondDirections: outerAtoms, lonePairs, enDifference
+    bondDirections: outerAtoms, lonePairs: row.lonePairs, enDifference, note
   };
 }
 
 // ---------- Where the outer atoms go ----------
 // The central atom is at (0, 0, 0). Each outer atom is given as [x, y, z],
-// at a distance of 1 from the centre.
-function outerPositions(shape) {
+// at a distance of 1 from the centre. The angle is only needed for a v-shape,
+// because that is the only shape with more than one possible angle.
+function outerPositions(shape, angle) {
   const rad = degrees => degrees * Math.PI / 180;   // JavaScript uses radians
 
   if (shape === "linear") return [[-1, 0, 0], [1, 0, 0]];
@@ -190,8 +260,8 @@ function outerPositions(shape) {
   }
 
   if (shape === "v-shape") {
-    // Each bond is half of 104.5° away from straight down.
-    const half = rad(104.5 / 2);
+    // Each bond is half of the bond angle away from straight down.
+    const half = rad(angle / 2);
     return [[-Math.sin(half), -Math.cos(half), 0], [Math.sin(half), -Math.cos(half), 0]];
   }
 }
@@ -239,6 +309,8 @@ function showResults(result) {
       "Electronegativity difference: " + result.enDifference.toFixed(2)
     ];
   }
+  if (result.note) lines.push(result.note);   // the 1.7 rule message, if any
+
   // Put each line in its own <div>.
   results.replaceChildren(...lines.map(line => {
     const div = document.createElement("div");
@@ -336,7 +408,7 @@ try {
     } else if (!result.message) {
       const centre = new THREE.Vector3(0, 0, 0);
       addBall(centralBall, blue, centre);
-      for (const [x, y, z] of outerPositions(result.shape)) {
+      for (const [x, y, z] of outerPositions(result.shape, result.angle)) {
         const position = new THREE.Vector3(x, y, z).multiplyScalar(BOND_LENGTH);
         addBall(outerBall, lightGray, position);
         addStick(centre, position);
