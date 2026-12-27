@@ -85,6 +85,12 @@ export function analyse(typedFormula) {
   // Oxygen can't have more than 2 bond pairs. This stops OS3 being drawn.
   if (central === "O" && bondPairs > 2) return { message: NOT_SUPPORTED, note };
 
+  // S and Se can have more than 2 bond pairs, but here only with O (e.g. SO3).
+  // This stops SSe3 and SeS3 being drawn.
+  if (["S", "Se"].includes(central) && bondPairs > 2 && outer !== "O") {
+    return { message: NOT_SUPPORTED, note };
+  }
+
   // Lone pairs on the central atom.
   const lonePairs = (ELEMENTS[central].outer - bondPairs) / 2;
 
