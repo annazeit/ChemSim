@@ -37,7 +37,8 @@ function showResults(result) {
     if (result.bond) lines.push("Bond type: " + result.bond);
     if (!result.twoAtoms) {
       lines.push("Bond angle: " + result.angleText);
-      lines.push("Bond directions: " + result.bondDirections);
+      const doubles = result.doubleBonds ? " (" + result.doubleBonds + " double bonds)" : "";
+      lines.push("Bond pairs: " + result.bondPairs + doubles);
       lines.push("Lone pairs: " + result.lonePairs);
     }
     lines.push("Electronegativity difference: " + result.enDifference.toFixed(2));
@@ -51,9 +52,8 @@ function showResults(result) {
   const more = [];
   if (result.polarity) {
     more.push("Bond polarity: " + result.polarity.bonds);
-    more.push("Molecule polarity: " + result.polarity.molecule + ". " + result.polarity.reason);
+    more.push("Molecule polarity: " + result.polarity.molecule);
     more.push("Strongest force between molecules: " + result.force);
-    more.push("All molecules also have London dispersion forces.");
   }
   showLines("moreResults", more);
 }

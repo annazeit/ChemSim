@@ -1,7 +1,7 @@
 // Automatic tests for the chemistry: shapes, messages, polarity and forces.
 // Run with:  npm test
 
-import { toSubscripts } from "../js/chemistry/formula.js";
+import { toSubscripts, countAtoms } from "../js/chemistry/formula.js";
 import { analyse } from "../js/chemistry/analyse.js";
 import { outerPositions, lonePairDirections } from "../js/model/geometry.js";
 
@@ -91,7 +91,9 @@ for (const [formula, expected, angle, note = ""] of tests) {
     const points = outerPositions(result.shape, result.angle);
     const range = measureAngles(points).map(x => Number(x.toFixed(1)));
     if (range[0] !== angle || range[1] !== angle) ok = false;
-    if (points.length !== result.bondDirections) ok = false;
+    // One position for each outer atom, counted straight from the formula.
+    const outerAtoms = Math.max(...Object.values(countAtoms(formula)));
+    if (points.length !== outerAtoms) ok = false;
     measured = " | 3D angle " + range[0] + "°";
   }
 
@@ -151,6 +153,18 @@ for (const formula of ["O3", "P4", "H", "Na2"]) {
 }
 check("H2O working", analyse("H2O").working === "H = 2.20, O = 3.44, difference = 1.24",
   analyse("H2O").working);
+
+console.log("\nBOND PAIRS");
+// Formula, bond pairs, how many of the bonds are double
+const bondPairTests = [
+  ["BeCl2", 2, 0], ["H2O", 2, 0], ["H2S", 2, 0], ["BF3", 3, 0], ["NH3", 3, 0],
+  ["CH4", 4, 0], ["CO2", 4, 2], ["SO2", 4, 2], ["SO3", 6, 3]
+];
+for (const [formula, pairs, doubles] of bondPairTests) {
+  const r = analyse(formula);
+  check(formula, r.bondPairs === pairs && r.doubleBonds === doubles,
+    r.bondPairs + " bond pairs, " + r.doubleBonds + " double bonds");
+}
 
 console.log("\n" + (total - failures) + " of " + total + " passed");
 if (failures > 0) process.exitCode = 1;

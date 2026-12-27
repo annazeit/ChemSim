@@ -72,8 +72,13 @@ export function analyse(typedFormula) {
   // An outer atom that uses no electrons (Kr) makes no bond at all.
   if (usedByEach === 0) return { message: NOT_SUPPORTED, note };
 
+  // Bond pairs around the central atom. An outer atom that uses 2 electrons
+  // makes a double bond, which is 2 bond pairs.
+  const bondPairs = outerAtoms * usedByEach;
+  const doubleBonds = usedByEach === 2 ? outerAtoms : 0;
+
   // Lone pairs on the central atom.
-  const lonePairs = (ELEMENTS[central].outer - outerAtoms * usedByEach) / 2;
+  const lonePairs = (ELEMENTS[central].outer - bondPairs) / 2;
 
   // Check 5: is it a known molecule? If not, look for a matching row in the
   // table of shapes. Negative or non-whole lone pairs never match a row.
@@ -85,7 +90,7 @@ export function analyse(typedFormula) {
   return {
     twoAtoms: false, shape: row.name, angle: row.angle,
     angleText: row.angleText || row.angle + "°",
-    bondDirections: outerAtoms, lonePairs: row.lonePairs, enDifference, note,
+    bondPairs, doubleBonds, lonePairs: row.lonePairs, enDifference, note,
     working, polarity,
     force: findStrongestForce(first, second, polarity.molecule)
   };

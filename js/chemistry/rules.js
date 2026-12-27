@@ -34,31 +34,21 @@ export function isInList(list, first, second) {
 }
 
 // ---------- Polarity ----------
-// Gives the polarity of the bonds and of the whole molecule, with a reason.
+// Gives the polarity of the bonds and of the whole molecule.
 export function findPolarity(shape, twoAtoms, sameElement, enDifference) {
   // Covalent bonds above 1.7 (e.g. HF) also count as polar.
   const bonds = enDifference >= 0.4 ? "polar" : "non-polar";
 
-  if (sameElement) {
-    return { bonds, molecule: "non-polar",
-      reason: "Both atoms are the same element, so the bonding electrons are shared equally." };
-  }
+  // Both atoms are the same element, so the bonding electrons are shared equally.
+  if (sameElement) return { bonds, molecule: "non-polar" };
 
   const symmetrical = ["linear", "trigonal planar", "tetrahedral"].includes(shape);
-  if (!twoAtoms && symmetrical) {
-    return { bonds, molecule: "non-polar",
-      reason: "The shape is symmetrical, so any bond polarities cancel." };
-  }
+  // The shape is symmetrical, so any bond polarities cancel.
+  if (!twoAtoms && symmetrical) return { bonds, molecule: "non-polar" };
 
   // What is left: v-shape, pyramidal, or two different atoms.
-  const start = twoAtoms ? "The two atoms are different, so the molecule is not symmetrical"
-                         : "The shape is not symmetrical";
-  if (enDifference >= 0.4) {
-    return { bonds, molecule: "polar",
-      reason: start + " and the bond polarities do not cancel." };
-  }
-  return { bonds, molecule: "slightly polar",
-    reason: start + " and even very small bond polarities do not cancel." };
+  // These are not symmetrical, so the bond polarities do not cancel.
+  return { bonds, molecule: enDifference >= 0.4 ? "polar" : "slightly polar" };
 }
 
 // ---------- Intermolecular forces ----------
