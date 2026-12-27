@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { outerPositions, lonePairDirections, START_VIEWS } from "./geometry.js";
-import { scene, camera, controls, render, resize, setAfterRender } from "./scene.js";
+import { scene, camera, controls, render, resize, setAfterRender, stopGlide } from "./scene.js";
 import {
   molecule, lonePairs, BOND_LENGTH, centralBall, outerBall, centralColour, outerColour,
   addBall, addBond, addLobe
@@ -73,6 +73,9 @@ export function drawMolecule(result) {
     addArc(result);
   }
   updateSwitches();
+
+  // Stop any glide from the last molecule, so it can't move the new one.
+  stopGlide();
 
   // Go to the starting view for this shape.
   const view = START_VIEWS[result.shape] || START_VIEWS["linear"];
