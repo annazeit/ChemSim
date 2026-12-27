@@ -7,6 +7,7 @@ import { blue, BOND_LENGTH } from "./parts.js";
 
 export const angleArc = new THREE.Group();
 
+// ---------- Bond angle ----------
 const ARC_RADIUS = BOND_LENGTH / 2;
 const angleLabel = document.getElementById("angleLabel");
 let arcMiddle = new THREE.Vector3();   // the label goes beside this point
