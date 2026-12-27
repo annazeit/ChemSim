@@ -8,15 +8,15 @@ export const centralBall = new THREE.SphereGeometry(0.42, 48, 32);
 export const outerBall = new THREE.SphereGeometry(0.3, 48, 32);
 const stick = new THREE.CylinderGeometry(0.07, 0.07, 1, 24);
 const thinStick = new THREE.CylinderGeometry(0.035, 0.035, 1, 24);   // double and triple bonds
-export const blue = new THREE.MeshBasicMaterial({ color: "#2b6cb0" });
-export const lightGray = new THREE.MeshBasicMaterial({ color: "#bbbbbb" });
-const darkGray = new THREE.MeshBasicMaterial({ color: "#666666" });
+export const centralColour = new THREE.MeshBasicMaterial({ color: "#1e2a4a" });
+export const outerColour = new THREE.MeshBasicMaterial({ color: "#f5f3f0" });
+const stickColour = new THREE.MeshBasicMaterial({ color: "#6b6b7b" });
 
-const lobeBlue = new THREE.MeshBasicMaterial({
-  color: "#7fb2e5", transparent: true, opacity: 0.5, depthWrite: false
+const lobeColour = new THREE.MeshBasicMaterial({
+  color: "#c9a9a6", transparent: true, opacity: 0.7, depthWrite: false
 });
 // "transparent" lets the dots be drawn after the lobe, so they stay dark.
-const darkBlue = new THREE.MeshBasicMaterial({ color: "#12305a", transparent: true });
+const electronColour = new THREE.MeshBasicMaterial({ color: "#1e2a4a", transparent: true });
 const dot3D = new THREE.SphereGeometry(0.06, 24, 16);
 
 // A lone pair lobe: a curved outline spun around the y direction.
@@ -61,7 +61,7 @@ export function addBond(from, to, bond) {
 }
 
 function addStick(from, to, geometry) {
-  const mesh = new THREE.Mesh(geometry, darkGray);
+  const mesh = new THREE.Mesh(geometry, stickColour);
   const direction = to.clone().sub(from);
   mesh.scale.y = direction.length();                    // make it long enough
   mesh.position.copy(from).add(to).multiplyScalar(0.5); // put it halfway between
@@ -73,9 +73,9 @@ function addStick(from, to, geometry) {
 // ---------- Lone pairs ----------
 export function addLobe(direction) {
   const lobe = new THREE.Group();
-  lobe.add(new THREE.Mesh(lobeShape, lobeBlue));
+  lobe.add(new THREE.Mesh(lobeShape, lobeColour));
   for (const x of [-0.15, 0.15]) {              // the two electrons
-    const electron = new THREE.Mesh(dot3D, darkBlue);
+    const electron = new THREE.Mesh(dot3D, electronColour);
     electron.position.set(x, 0.85, 0);
     electron.renderOrder = 1;                   // draw after the lobes
     lobe.add(electron);

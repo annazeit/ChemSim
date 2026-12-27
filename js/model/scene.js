@@ -8,7 +8,7 @@ export const box = document.getElementById("model");
 // A 3D picture needs a scene (the objects), a camera (your eye)
 // and a renderer (which draws what the camera sees).
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color("#eeeeee");
+scene.background = new THREE.Color("#c8d4de");
 export const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(window.devicePixelRatio);

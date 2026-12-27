@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { arcPoints } from "./geometry.js";
 import { box, camera } from "./scene.js";
-import { blue, BOND_LENGTH } from "./parts.js";
+import { centralColour, BOND_LENGTH } from "./parts.js";
 
 export const angleArc = new THREE.Group();
 
@@ -17,7 +17,7 @@ export function addArc(result) {
     p => new THREE.Vector3(...p).multiplyScalar(ARC_RADIUS));
   // A very thin tube along the curve, because plain lines can be hard to see.
   const curve = new THREE.CatmullRomCurve3(points);
-  angleArc.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.018, 8), blue));
+  angleArc.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.018, 8), centralColour));
   arcMiddle = points[30];
   angleLabel.textContent = result.angleText;
 }
