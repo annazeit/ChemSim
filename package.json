@@ -1,0 +1,8 @@
+{
+  "name": "chemsim",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/chemistry.test.js && node tests/geometry.test.js"
+  }
+}
