@@ -8,8 +8,19 @@ import { analyse } from "./chemistry/analyse.js";
 export function startPage(onResult) {
   const input = document.getElementById("formula");
 
-  // Runs every time the text changes, whether by typing or pasting.
+  // Runs just before typed or pasted text goes in. If it has digits, put in the
+  // subscript version instead. execCommand is an old command, but it is the only
+  // way to change the text that still lets Ctrl+Z undo it.
+  input.addEventListener("beforeinput", event => {
+    if (!event.data || !/\d/.test(event.data)) return;
+    const worked = document.execCommand("insertText", false, toSubscripts(event.data));
+    if (worked) event.preventDefault();   // don't put the normal digits in as well
+  });
+
+  // Runs every time the text changes. This is a backup, for any digits that
+  // got past the code above.
   input.addEventListener("input", () => {
+    if (!/\d/.test(input.value)) return;
     // Changing the text moves the cursor to the end, so remember where it was
     // and put it back. "3" and "₃" are both one character long, so the
     // position is still correct.
