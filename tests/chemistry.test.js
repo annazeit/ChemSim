@@ -167,8 +167,13 @@ for (const [formula, pairs, doubles] of bondPairTests) {
 }
 
 console.log("\nBLOCKED FORMULAS");
-for (const formula of ["KrO2", "KrO3", "KrO4", "KrF2"]) {
+for (const formula of ["KrO2", "KrO3", "KrO4", "KrF2", "OS3", "OSe3"]) {
   check(formula, analyse(formula).message === NO, analyse(formula).message);
+}
+
+// These must still work.
+for (const [formula, shape] of [["SO3", "trigonal planar"], ["OF2", "v-shape"], ["H2O", "v-shape"]]) {
+  check(formula + " still works", analyse(formula).shape === shape, analyse(formula).shape);
 }
 
 console.log("\n" + (total - failures) + " of " + total + " passed");

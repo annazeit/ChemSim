@@ -79,6 +79,9 @@ export function analyse(typedFormula) {
   const bondPairs = outerAtoms * usedByEach;
   const doubleBonds = usedByEach === 2 ? outerAtoms : 0;
 
+  // Oxygen can't have more than 2 bond pairs. This stops OS3 being drawn.
+  if (central === "O" && bondPairs > 2) return { message: NOT_SUPPORTED, note };
+
   // Lone pairs on the central atom.
   const lonePairs = (ELEMENTS[central].outer - bondPairs) / 2;
 
