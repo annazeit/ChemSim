@@ -15,6 +15,8 @@ export function analyse(typedFormula) {
   // Count the atoms. There must be one or two different elements.
   const counts = countAtoms(toNormalDigits(typedFormula.trim()));
   if (counts === null) return { message: NOT_SUPPORTED };
+  // Krypton is not supported, because these rules don't work for its compounds.
+  if ("Kr" in counts) return { message: NOT_SUPPORTED };
   const symbols = Object.keys(counts);
   if (symbols.length === 1) return analyseSingleElement(symbols[0], counts);
   if (symbols.length !== 2) return { message: NOT_SUPPORTED };

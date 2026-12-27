@@ -166,5 +166,10 @@ for (const [formula, pairs, doubles] of bondPairTests) {
     r.bondPairs + " bond pairs, " + r.doubleBonds + " double bonds");
 }
 
+console.log("\nBLOCKED FORMULAS");
+for (const formula of ["KrO2", "KrO3", "KrO4", "KrF2"]) {
+  check(formula, analyse(formula).message === NO, analyse(formula).message);
+}
+
 console.log("\n" + (total - failures) + " of " + total + " passed");
 if (failures > 0) process.exitCode = 1;
