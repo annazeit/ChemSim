@@ -17,9 +17,36 @@
   button { margin-left: 8px; color: #ffffff; background: #2b6cb0; }
   /* Square outline on whichever box is selected (browsers often round it). */
   input:focus-visible, button:focus-visible { outline: 2px solid #2b6cb0; outline-offset: 0; }
-  #model { height: 400px; border: 1px solid #999999; background: #eeeeee; }
+  #model {
+    position: relative; overflow: hidden;   /* so the angle label can sit on top */
+    height: 400px; border: 1px solid #999999; background: #eeeeee;
+  }
   #model canvas { display: block; }
-  #results { margin-top: 16px; font-size: 18px; line-height: 1.6; }
+  #angleLabel {
+    position: absolute; transform: translate(-50%, -50%);   /* centre it on its point */
+    padding: 1px 5px; font-size: 18px; white-space: nowrap;
+    color: #1a4a80; background: #ffffff;
+    pointer-events: none;   /* dragging on the label still rotates the model */
+  }
+  #switches { display: flex; margin-top: 8px; }
+  #switches button { margin: 0 8px 0 0; font-size: 16px; color: #222222; background: #ffffff; }
+  #switches button.on { color: #ffffff; background: #2b6cb0; }
+  #switches button:disabled { color: #767676; background: #eeeeee; }
+  #results, #moreResults { margin-top: 16px; font-size: 18px; line-height: 1.6; }
+
+  /* Electronegativity scale. Positions along the line are set in percent. */
+  #scale { margin-top: 16px; }
+  #working { font-size: 18px; }
+  #line { position: relative; height: 112px; margin: 8px 20px 0; font-size: 13px; }
+  #line div { position: absolute; }
+  #axis { top: 36px; left: 0; width: 100%; height: 2px; background: #666666; }
+  .tick { top: 28px; width: 1px; height: 18px; background: #666666; }
+  .number { top: 48px; transform: translateX(-50%); }
+  .zone { top: 70px; line-height: 1.2; }
+  .centred { transform: translateX(-50%); text-align: center; }
+  #marker { top: 22px; width: 6px; height: 24px; margin-left: -3px; background: #2b6cb0; }
+  #markerValue { top: 0; transform: translateX(-50%); font-size: 16px; font-weight: bold; color: #2b6cb0; }
+  #scaleNote { font-size: 14px; color: #555555; }
 </style>
 </head>
 <body>
@@ -31,8 +58,37 @@
   <button type="submit">Show</button>
 </form>
 
-<div id="model"></div>
+<div id="model"><div id="angleLabel" hidden></div></div>
+<div id="switches">
+  <button id="lonePairsSwitch" type="button" disabled>Lone pairs: off</button>
+  <button id="bondAngleSwitch" type="button" disabled>Bond angle: off</button>
+</div>
+
 <div id="results" aria-live="polite"></div>
+
+<!-- The scale goes from 0 to 3.2, so 0.4 is at 12.5% and 1.7 is at 53.125%. -->
+<div id="scale" hidden>
+  <div id="working"></div>
+  <div id="line">
+    <div id="axis"></div>
+    <div class="tick" style="left: 0"></div>
+    <div class="tick" style="left: 12.5%"></div>
+    <div class="tick" style="left: 53.125%"></div>
+    <div class="tick" style="left: 100%"></div>
+    <div class="number" style="left: 0">0</div>
+    <div class="number" style="left: 12.5%">0.4</div>
+    <div class="number" style="left: 53.125%">1.7</div>
+    <div class="number" style="left: 100%">3.2</div>
+    <div class="zone" style="left: 0">non-polar<br>covalent</div>
+    <div class="zone centred" style="left: 32.8%">polar<br>covalent</div>
+    <div class="zone centred" style="left: 76.6%">ionic</div>
+    <div id="marker"></div>
+    <div id="markerValue"></div>
+  </div>
+  <div id="scaleNote">These cut-offs are guidelines. Bonding is a continuum.</div>
+</div>
+
+<div id="moreResults" aria-live="polite"></div>
 
 <!-- ============ PART 1: THE CHEMISTRY (no 3D code in here) ============ -->
 <script>
@@ -83,7 +139,13 @@ const SHAPES = [
 // Molecules that don't fit the table above, each with its own angle.
 // Written as: central atom, outer atom, number of outer atoms.
 const KNOWN_MOLECULES = {
-  SO2: { lonePairs: 1, name: "v-shape", angle: 119 }
+  SO2: { lonePairs: 1, name: "v-shape", angle: 119, angleText: "about 119°" }
+};
+
+// ---------- Single-element molecules ----------
+// The only ones supported, with the type of bond in each.
+const SINGLE_ELEMENT_MOLECULES = {
+  H2: "single", N2: "triple", O2: "double", F2: "single", Cl2: "single", Br2: "single"
 };
 
 // ---------- Lists used by the checks ----------
@@ -157,15 +219,57 @@ function isInList(list, first, second) {
   return list.includes(first + second) || list.includes(second + first);
 }
 
+// ---------- Polarity ----------
+// Gives the polarity of the bonds and of the whole molecule, with a reason.
+function findPolarity(shape, twoAtoms, sameElement, enDifference) {
+  // Covalent bonds above 1.7 (e.g. HF) also count as polar.
+  const bonds = enDifference >= 0.4 ? "polar" : "non-polar";
+
+  if (sameElement) {
+    return { bonds, molecule: "non-polar",
+      reason: "Both atoms are the same element, so the bonding electrons are shared equally." };
+  }
+
+  const symmetrical = ["linear", "trigonal planar", "tetrahedral"].includes(shape);
+  if (!twoAtoms && symmetrical) {
+    return { bonds, molecule: "non-polar",
+      reason: "The shape is symmetrical, so any bond polarities cancel." };
+  }
+
+  // What is left: v-shape, pyramidal, or two different atoms.
+  const start = twoAtoms ? "The two atoms are different, so the molecule is not symmetrical"
+                         : "The shape is not symmetrical";
+  if (enDifference >= 0.4) {
+    return { bonds, molecule: "polar",
+      reason: start + " and the bond polarities do not cancel." };
+  }
+  return { bonds, molecule: "slightly polar",
+    reason: start + " and even very small bond polarities do not cancel." };
+}
+
+// ---------- Intermolecular forces ----------
+// Gives the strongest force between molecules of this substance.
+function findStrongestForce(first, second, moleculePolarity) {
+  // There are only two elements, so if they are H and one of N, O or F,
+  // the H must be bonded directly to it.
+  const hasH = first === "H" || second === "H";
+  const hasNOF = ["N", "O", "F"].some(symbol => symbol === first || symbol === second);
+  if (hasH && hasNOF) return "hydrogen bonding";
+
+  if (moleculePolarity === "non-polar") return "London dispersion only";
+  return "permanent dipole-dipole";
+}
+
 // ---------- Work out the answer ----------
 // Gives back { message } if there is no shape to draw,
 // otherwise an object describing the shape.
 // Either one may also have a note about the 1.7 rule.
 function analyse(typedFormula) {
-  // Count the atoms. There must be exactly two different elements.
+  // Count the atoms. There must be one or two different elements.
   const counts = countAtoms(toNormalDigits(typedFormula.trim()));
   if (counts === null) return { message: NOT_SUPPORTED };
   const symbols = Object.keys(counts);
+  if (symbols.length === 1) return analyseSingleElement(symbols[0], counts);
   if (symbols.length !== 2) return { message: NOT_SUPPORTED };
   const [first, second] = symbols;
 
@@ -176,6 +280,9 @@ function analyse(typedFormula) {
   // Round to 2 decimal places, because computers make tiny decimal errors.
   const enDifference = Number(Math.abs(en1 - en2).toFixed(2));
 
+  // The working, shown above the electronegativity scale.
+  const working = enWorking(first, second, enDifference);
+
   // Check 1: bond type.
   const bondType = findBondType(first, second, enDifference);
   if (bondType === null) return { message: NOT_SUPPORTED };
@@ -185,10 +292,10 @@ function analyse(typedFormula) {
   const note = simpleRule === bondType ? "" :
     "The 1.7 rule predicts " + simpleRule + ", but this is actually " + bondType + ".";
 
-  if (bondType === "ionic") return { message: IONIC, note };
+  if (bondType === "ionic") return { message: IONIC, note, enDifference, working };
 
   // Check 2: giant structures.
-  if (isGiant(first, second, counts)) return { message: GIANT, note };
+  if (isGiant(first, second, counts)) return { message: GIANT, note, enDifference, working };
 
   // Check 3: only two atoms. Linear, but only for pairs we know are allowed.
   if (counts[first] === 1 && counts[second] === 1) {
@@ -196,7 +303,11 @@ function analyse(typedFormula) {
       (H_AND_HALOGENS.includes(first) && H_AND_HALOGENS.includes(second)) ||
       isInList(TWO_ATOM_EXCEPTIONS, first, second);
     if (!allowed) return { message: NOT_SUPPORTED, note };
-    return { twoAtoms: true, shape: "linear", enDifference, note };
+    const polarity = findPolarity("linear", true, false, enDifference);
+    return {
+      twoAtoms: true, shape: "linear", enDifference, note, working, polarity,
+      force: findStrongestForce(first, second, polarity.molecule)
+    };
   }
 
   // Larger molecules: the central atom is the element that appears once. Never H.
@@ -223,10 +334,33 @@ function analyse(typedFormula) {
     SHAPES.find(s => s.outerAtoms === outerAtoms && s.lonePairs === lonePairs);
   if (!row) return { message: NOT_SUPPORTED, note };
 
+  const polarity = findPolarity(row.name, false, false, enDifference);
   return {
     twoAtoms: false, shape: row.name, angle: row.angle,
-    bondDirections: outerAtoms, lonePairs: row.lonePairs, enDifference, note
+    angleText: row.angleText || row.angle + "°",
+    bondDirections: outerAtoms, lonePairs: row.lonePairs, enDifference, note,
+    working, polarity,
+    force: findStrongestForce(first, second, polarity.molecule)
   };
+}
+
+// Molecules made of one element, such as O2.
+function analyseSingleElement(symbol, counts) {
+  const bond = SINGLE_ELEMENT_MOLECULES[symbol + counts[symbol]];
+  if (!bond) return { message: NOT_SUPPORTED };
+  const polarity = findPolarity("linear", true, true, 0);
+  return {
+    twoAtoms: true, shape: "linear", bond, enDifference: 0, note: "",
+    working: enWorking(symbol, symbol, 0), polarity,
+    force: findStrongestForce(symbol, symbol, polarity.molecule)
+  };
+}
+
+// For example: "H = 2.20, O = 3.44, difference = 1.24"
+function enWorking(first, second, enDifference) {
+  return first + " = " + ELEMENTS[first].en.toFixed(2) + ", " +
+         second + " = " + ELEMENTS[second].en.toFixed(2) +
+         ", difference = " + enDifference.toFixed(2);
 }
 
 // ---------- Where the outer atoms go ----------
@@ -265,12 +399,99 @@ function outerPositions(shape, angle) {
     return [[-Math.sin(half), -Math.cos(half), 0], [Math.sin(half), -Math.cos(half), 0]];
   }
 }
+
+// ---------- Small vector tools ----------
+// A vector is a direction in 3D, written as [x, y, z].
+// A "unit vector" is a vector with a length of 1.
+function dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// a * m + b * n
+function combine(a, m, b, n) {
+  return a.map((value, i) => value * m + b[i] * n);
+}
+
+function toUnit(a) {
+  const length = Math.sqrt(dot(a, a));
+  return a.map(value => value / length);
+}
+
+// Gives a vector at 90° to both a and b.
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+// ---------- Where the lone pairs go ----------
+// Gives one unit vector for each lone pair on the central atom.
+function lonePairDirections(result) {
+  if (!result.lonePairs) return [];
+  const bonds = outerPositions(result.shape, result.angle);
+
+  // b points along the middle of the bonds: add them all together.
+  let b = [0, 0, 0];
+  for (const bond of bonds) b = combine(b, 1, bond, 1);
+  b = toUnit(b);
+
+  // One lone pair goes directly opposite the middle of the bonds.
+  if (result.lonePairs === 1) return [combine(b, -1, b, 0)];
+
+  // Two lone pairs (v-shape): both on the side away from the bonds, one in
+  // front of the plane of the molecule and one behind it.
+  const n = toUnit(cross(bonds[0], bonds[1]));   // at 90° to the plane
+  const a = 57.5 * Math.PI / 180;
+  return [
+    combine(b, -Math.cos(a), n,  Math.sin(a)),
+    combine(b, -Math.cos(a), n, -Math.sin(a))
+  ];
+}
+
+// ---------- The bond angle arc ----------
+// Which two bonds are marked for each shape (counting from 0).
+const MARKED_BONDS = {
+  "linear": [0, 1], "trigonal planar": [1, 2], "tetrahedral": [1, 3],
+  "pyramidal": [1, 2], "v-shape": [0, 1]
+};
+
+// Gives points along a curve of radius 1, from the first marked bond to the second.
+function arcPoints(result) {
+  const bonds = outerPositions(result.shape, result.angle);
+  const [i, j] = MARKED_BONDS[result.shape];
+  const from = bonds[i];
+  const to = bonds[j];
+
+  // The angle between the two bonds, found from their directions.
+  // Math.max and Math.min stop tiny decimal errors going outside -1 to 1.
+  const cosine = Math.max(-1, Math.min(1, dot(from, to)));
+  const angle = Math.acos(cosine);
+
+  // "side" is at 90° to the first bond, in the plane of the arc.
+  // Linear bonds don't define a plane, so there we choose straight up.
+  const side = result.shape === "linear" ? [0, 1, 0]
+    : toUnit(combine(to, 1, from, -cosine));
+
+  // Turn from the first bond to the second in 60 small steps.
+  const points = [];
+  for (let step = 0; step <= 60; step++) {
+    const turn = angle * step / 60;
+    points.push(combine(from, Math.cos(turn), side, Math.sin(turn)));
+  }
+  return points;
+}
+
+// ---------- Starting view ----------
+// The direction the camera looks from, chosen so the marked angle faces it.
+// It is slightly to one side, so the model still looks 3D.
+const START_VIEWS = {
+  "linear": [0.2, 0.25, 1], "trigonal planar": [0.3, 0.25, 1],
+  "tetrahedral": [1, 0.25, 0.45], "pyramidal": [0.6, 0.6, -1],
+  "v-shape": [0.65, 0.2, 1]
+};
 </script>
 
 <!-- ============ PART 2: THE PAGE (text box, button and results) ============ -->
 <script>
 const input = document.getElementById("formula");
-const results = document.getElementById("results");
 
 // Runs every time the text changes, whether by typing or pasting.
 input.addEventListener("input", () => {
@@ -292,31 +513,56 @@ document.getElementById("form").addEventListener("submit", event => {
 });
 
 function showResults(result) {
-  let lines;
+  // First the shape, or the message if there is no shape.
+  const lines = [];
   if (result.message) {
-    lines = [result.message];
-  } else if (result.twoAtoms) {
-    lines = [
-      "Shape: " + result.shape,
-      "Electronegativity difference: " + result.enDifference.toFixed(2)
-    ];
+    lines.push(result.message);
   } else {
-    lines = [
-      "Shape: " + result.shape,
-      "Bond angle: " + result.angle + "°",
-      "Bond directions: " + result.bondDirections,
-      "Lone pairs: " + result.lonePairs,
-      "Electronegativity difference: " + result.enDifference.toFixed(2)
-    ];
+    lines.push("Shape: " + result.shape);
+    if (result.bond) lines.push("Bond type: " + result.bond);
+    if (!result.twoAtoms) {
+      lines.push("Bond angle: " + result.angleText);
+      lines.push("Bond directions: " + result.bondDirections);
+      lines.push("Lone pairs: " + result.lonePairs);
+    }
+    lines.push("Electronegativity difference: " + result.enDifference.toFixed(2));
   }
   if (result.note) lines.push(result.note);   // the 1.7 rule message, if any
+  showLines("results", lines);
 
-  // Put each line in its own <div>.
-  results.replaceChildren(...lines.map(line => {
+  showScale(result);
+
+  // Then polarity and forces. Ionic and giant structures don't have these.
+  const more = [];
+  if (result.polarity) {
+    more.push("Bond polarity: " + result.polarity.bonds);
+    more.push("Molecule polarity: " + result.polarity.molecule + ". " + result.polarity.reason);
+    more.push("Strongest force between molecules: " + result.force);
+    more.push("All molecules also have London dispersion forces.");
+  }
+  showLines("moreResults", more);
+}
+
+// Puts each line of text in its own <div>.
+function showLines(id, lines) {
+  document.getElementById(id).replaceChildren(...lines.map(line => {
     const div = document.createElement("div");
     div.textContent = line;
     return div;
   }));
+}
+
+// Moves the marker on the electronegativity scale to the right place.
+function showScale(result) {
+  const scale = document.getElementById("scale");
+  scale.hidden = !result.working;   // hidden for "Not supported yet"
+  if (scale.hidden) return;
+
+  const position = result.enDifference / 3.2 * 100 + "%";
+  document.getElementById("working").textContent = result.working;
+  document.getElementById("marker").style.left = position;
+  document.getElementById("markerValue").style.left = position;
+  document.getElementById("markerValue").textContent = result.enDifference.toFixed(2);
 }
 </script>
 
@@ -354,7 +600,10 @@ try {
   controls.maxDistance = 15;
 
   // Only redraw when something changes.
-  function render() { renderer.render(scene, camera); }
+  function render() {
+    renderer.render(scene, camera);
+    placeAngleLabel();
+  }
   controls.addEventListener("change", render);
 
   function resize() {
@@ -374,8 +623,31 @@ try {
   const lightGray = new THREE.MeshBasicMaterial({ color: "#bbbbbb" });
   const darkGray = new THREE.MeshBasicMaterial({ color: "#666666" });
 
+  const lobeBlue = new THREE.MeshBasicMaterial({
+    color: "#7fb2e5", transparent: true, opacity: 0.5, depthWrite: false
+  });
+  // "transparent" lets the dots be drawn after the lobe, so they stay dark.
+  const darkBlue = new THREE.MeshBasicMaterial({ color: "#12305a", transparent: true });
+  const dot3D = new THREE.SphereGeometry(0.06, 24, 16);
+
+  // A lone pair lobe: a curved outline spun around the y direction.
+  // It starts in a point at (0, 0, 0) and is rounded at the top.
+  const LOBE_LENGTH = 1.25;
+  const outline = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = Math.PI * i / 40;
+    outline.push(new THREE.Vector2(
+      0.5 * Math.sin(a) * Math.sin(a / 2),       // how wide it is here
+      LOBE_LENGTH * (1 - Math.cos(a)) / 2));     // how far from the centre
+  }
+  const lobeShape = new THREE.LatheGeometry(outline, 48);
+
+  // Three separate groups, so lone pairs and the arc can be switched on and
+  // off without touching the atoms.
   const molecule = new THREE.Group();   // holds all the balls and sticks
-  scene.add(molecule);
+  const lonePairs = new THREE.Group();
+  const angleArc = new THREE.Group();
+  scene.add(molecule, lonePairs, angleArc);
   const BOND_LENGTH = 1.5;              // same for every molecule
 
   function addBall(geometry, material, position) {
@@ -395,8 +667,98 @@ try {
     molecule.add(mesh);
   }
 
+  // ---------- Lone pairs ----------
+  function addLobe(direction) {
+    const lobe = new THREE.Group();
+    lobe.add(new THREE.Mesh(lobeShape, lobeBlue));
+    for (const x of [-0.15, 0.15]) {              // the two electrons
+      const electron = new THREE.Mesh(dot3D, darkBlue);
+      electron.position.set(x, 0.85, 0);
+      electron.renderOrder = 1;                   // draw after the lobes
+      lobe.add(electron);
+    }
+    // The lobe starts off pointing up (the y direction), so turn it.
+    lobe.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0), new THREE.Vector3(...direction));
+    lonePairs.add(lobe);
+  }
+
+  // ---------- Bond angle ----------
+  const ARC_RADIUS = BOND_LENGTH / 2;
+  const angleLabel = document.getElementById("angleLabel");
+  let arcMiddle = new THREE.Vector3();   // the label goes beside this point
+
+  function addArc(result) {
+    const points = arcPoints(result).map(
+      p => new THREE.Vector3(...p).multiplyScalar(ARC_RADIUS));
+    // A very thin tube along the curve, because plain lines can be hard to see.
+    const curve = new THREE.CatmullRomCurve3(points);
+    angleArc.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.018, 8), blue));
+    arcMiddle = points[30];
+    angleLabel.textContent = result.angleText;
+  }
+
+  // The label is ordinary text on top of the picture, so it always faces you,
+  // stays the same size, and can't be hidden behind an atom.
+  function placeAngleLabel() {
+    angleLabel.hidden = !angleArc.visible;
+    if (angleLabel.hidden) return;
+
+    // Find where the middle of the arc and the central atom are on the screen.
+    const middle = toScreen(arcMiddle);
+    const centre = toScreen(new THREE.Vector3(0, 0, 0));
+
+    // Move outwards from the central atom, far enough to clear the arc.
+    const x = middle.x - centre.x;
+    const y = middle.y - centre.y;
+    const length = Math.hypot(x, y) || 1;   // "|| 1" avoids dividing by zero
+    angleLabel.style.left = middle.x + x / length * (angleLabel.offsetWidth / 2 + 8) + "px";
+    angleLabel.style.top = middle.y + y / length * (angleLabel.offsetHeight / 2 + 8) + "px";
+  }
+
+  // Turns a 3D point into a position in pixels on the picture.
+  function toScreen(point) {
+    const p = point.clone().project(camera);   // gives values from -1 to 1
+    return { x: (p.x + 1) / 2 * box.clientWidth, y: (1 - p.y) / 2 * box.clientHeight };
+  }
+
+  // ---------- The two switches ----------
+  const lonePairsSwitch = document.getElementById("lonePairsSwitch");
+  const bondAngleSwitch = document.getElementById("bondAngleSwitch");
+  let wantLonePairs = false;   // off by default
+  let wantBondAngle = true;    // on by default
+
+  // A switch is disabled when there is nothing for it to show.
+  function updateSwitches() {
+    updateSwitch(lonePairsSwitch, "Lone pairs", lonePairs, wantLonePairs);
+    updateSwitch(bondAngleSwitch, "Bond angle", angleArc, wantBondAngle);
+  }
+
+  function updateSwitch(button, name, group, wanted) {
+    const nothingToShow = group.children.length === 0;
+    group.visible = wanted && !nothingToShow;
+    button.disabled = nothingToShow;
+    button.textContent = name + (group.visible ? ": on" : ": off");
+    button.className = group.visible ? "on" : "";
+  }
+
+  lonePairsSwitch.addEventListener("click", () => {
+    wantLonePairs = !wantLonePairs;
+    updateSwitches();
+    render();
+  });
+  bondAngleSwitch.addEventListener("click", () => {
+    wantBondAngle = !wantBondAngle;
+    updateSwitches();
+    render();
+  });
+
+  // ---------- Draw a whole molecule ----------
   window.drawMolecule = function (result) {
     molecule.clear();                   // remove the old molecule
+    lonePairs.clear();
+    for (const arc of angleArc.children) arc.geometry.dispose();   // free its memory
+    angleArc.clear();
 
     if (result.twoAtoms) {
       // Two atoms joined by one stick. Neither atom is central.
@@ -413,16 +775,21 @@ try {
         addBall(outerBall, lightGray, position);
         addStick(centre, position);
       }
+      for (const direction of lonePairDirections(result)) addLobe(direction);
+      addArc(result);
     }
+    updateSwitches();
 
-    // Go back to the starting view.
-    camera.position.set(1.2, 1.6, 6);
+    // Go to the starting view for this shape.
+    const view = START_VIEWS[result.shape] || START_VIEWS["linear"];
+    camera.position.set(...view).setLength(6.3);
     controls.update();
     render();
   };
 
-  camera.position.set(1.2, 1.6, 6);
+  camera.position.set(...START_VIEWS["linear"]).setLength(6.3);
   controls.update();
+  updateSwitches();
   resize();
 } catch (error) {
   console.error(error);
