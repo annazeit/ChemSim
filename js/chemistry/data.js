@@ -60,7 +60,7 @@ export const SINGLE_ELEMENT_MOLECULES = {
 export const ALWAYS_IONIC_METALS = ["Li", "Na", "K", "Mg", "Ca"];   // with any non-metal
 export const GIANT_PAIRS = ["SiC", "BN", "AlN", "AlP", "GaN", "GaP", "GaAs"];
 export const H_AND_HALOGENS = ["H", "F", "Cl", "Br"];
-export const TWO_ATOM_EXCEPTIONS = ["CO", "NO"];
+export const TWO_ATOM_EXCEPTIONS = { CO: "triple", NO: "double" };   // with their bond types
 
 export const IONIC = "Ionic - not a molecule";
 export const GIANT = "Giant structure - not a small molecule";

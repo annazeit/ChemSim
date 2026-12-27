@@ -5,7 +5,7 @@ import {
   H_AND_HALOGENS, TWO_ATOM_EXCEPTIONS, IONIC, GIANT, NOT_SUPPORTED
 } from "./data.js";
 import { toNormalDigits, countAtoms } from "./formula.js";
-import { findBondType, isGiant, isInList, findPolarity, findStrongestForce } from "./rules.js";
+import { findBondType, isGiant, findPolarity, findStrongestForce } from "./rules.js";
 
 // ---------- Work out the answer ----------
 // Gives back { message } if there is no shape to draw,
@@ -48,13 +48,15 @@ export function analyse(typedFormula) {
 
   // Check 3: only two atoms. Linear, but only for pairs we know are allowed.
   if (counts[first] === 1 && counts[second] === 1) {
+    // CO and NO have their own bond types. All the others are single bonds.
+    const exception = TWO_ATOM_EXCEPTIONS[first + second] || TWO_ATOM_EXCEPTIONS[second + first];
     const allowed =
-      (H_AND_HALOGENS.includes(first) && H_AND_HALOGENS.includes(second)) ||
-      isInList(TWO_ATOM_EXCEPTIONS, first, second);
+      (H_AND_HALOGENS.includes(first) && H_AND_HALOGENS.includes(second)) || exception;
     if (!allowed) return { message: NOT_SUPPORTED, note };
+    const bond = exception || "single";
     const polarity = findPolarity("linear", true, false, enDifference);
     return {
-      twoAtoms: true, shape: "linear", enDifference, note, working, polarity,
+      twoAtoms: true, shape: "linear", bond, enDifference, note, working, polarity,
       force: findStrongestForce(first, second, polarity.molecule)
     };
   }
@@ -78,6 +80,7 @@ export function analyse(typedFormula) {
   // makes a double bond, which is 2 bond pairs.
   const bondPairs = outerAtoms * usedByEach;
   const doubleBonds = usedByEach === 2 ? outerAtoms : 0;
+  const bond = usedByEach === 2 ? "double" : "single";
 
   // Oxygen can't have more than 2 bond pairs. This stops OS3 being drawn.
   if (central === "O" && bondPairs > 2) return { message: NOT_SUPPORTED, note };
@@ -95,7 +98,7 @@ export function analyse(typedFormula) {
   return {
     twoAtoms: false, shape: row.name, angle: row.angle,
     angleText: row.angleText || row.angle + "°",
-    bondPairs, doubleBonds, lonePairs: row.lonePairs, enDifference, note,
+    bond, bondPairs, doubleBonds, lonePairs: row.lonePairs, enDifference, note,
     working, polarity,
     force: findStrongestForce(first, second, polarity.molecule)
   };

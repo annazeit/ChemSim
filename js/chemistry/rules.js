@@ -29,7 +29,7 @@ export function isGiant(first, second, counts) {
 }
 
 // Is this pair in the list, written either way round?
-export function isInList(list, first, second) {
+function isInList(list, first, second) {
   return list.includes(first + second) || list.includes(second + first);
 }
 

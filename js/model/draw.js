@@ -5,7 +5,7 @@ import { outerPositions, lonePairDirections, START_VIEWS } from "./geometry.js";
 import { scene, camera, controls, render, resize, setAfterRender } from "./scene.js";
 import {
   molecule, lonePairs, BOND_LENGTH, centralBall, outerBall, blue, lightGray,
-  addBall, addStick, addLobe
+  addBall, addBond, addLobe
 } from "./parts.js";
 import { angleArc, addArc, placeAngleLabel } from "./angle.js";
 
@@ -60,14 +60,14 @@ export function drawMolecule(result) {
     const right = new THREE.Vector3(BOND_LENGTH / 2, 0, 0);
     addBall(outerBall, lightGray, left);
     addBall(outerBall, lightGray, right);
-    addStick(left, right);
+    addBond(left, right, result.bond);
   } else if (!result.message) {
     const centre = new THREE.Vector3(0, 0, 0);
     addBall(centralBall, blue, centre);
     for (const [x, y, z] of outerPositions(result.shape, result.angle)) {
       const position = new THREE.Vector3(x, y, z).multiplyScalar(BOND_LENGTH);
       addBall(outerBall, lightGray, position);
-      addStick(centre, position);
+      addBond(centre, position, result.bond);
     }
     for (const direction of lonePairDirections(result)) addLobe(direction);
     addArc(result);

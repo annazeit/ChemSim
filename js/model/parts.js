@@ -7,6 +7,7 @@ import * as THREE from "three";
 export const centralBall = new THREE.SphereGeometry(0.42, 48, 32);
 export const outerBall = new THREE.SphereGeometry(0.3, 48, 32);
 const stick = new THREE.CylinderGeometry(0.07, 0.07, 1, 24);
+const thinStick = new THREE.CylinderGeometry(0.035, 0.035, 1, 24);   // double and triple bonds
 export const blue = new THREE.MeshBasicMaterial({ color: "#2b6cb0" });
 export const lightGray = new THREE.MeshBasicMaterial({ color: "#bbbbbb" });
 const darkGray = new THREE.MeshBasicMaterial({ color: "#666666" });
@@ -41,8 +42,26 @@ export function addBall(geometry, material, position) {
   molecule.add(ball);
 }
 
-export function addStick(from, to) {
-  const mesh = new THREE.Mesh(stick, darkGray);
+// Draws a bond between two atoms: 1, 2 or 3 sticks.
+export function addBond(from, to, bond) {
+  if (bond === "single") {
+    addStick(from, to, stick);
+    return;
+  }
+  // How far each thin stick is moved sideways from the line between the atoms.
+  const offsets = bond === "double" ? [-0.07, 0.07] : [-0.14, 0, 0.14];
+
+  // "sideways" is at 90° to the bond, in the x-y plane.
+  const along = to.clone().sub(from);
+  const sideways = new THREE.Vector3(-along.y, along.x, 0).normalize();
+  for (const offset of offsets) {
+    const move = sideways.clone().multiplyScalar(offset);
+    addStick(from.clone().add(move), to.clone().add(move), thinStick);
+  }
+}
+
+function addStick(from, to, geometry) {
+  const mesh = new THREE.Mesh(geometry, darkGray);
   const direction = to.clone().sub(from);
   mesh.scale.y = direction.length();                    // make it long enough
   mesh.position.copy(from).add(to).multiplyScalar(0.5); // put it halfway between

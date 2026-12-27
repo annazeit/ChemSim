@@ -115,16 +115,16 @@ const LONDON = "London dispersion only";
 
 // Formula, difference, bonds, molecule, strongest force, lobes, 1.7 note, bond type
 const polarityTests = [
-  ["H2O", 1.24, "polar",     "polar",          HB,     2],
-  ["NH3", 0.84, "polar",     "polar",          HB,     1],
-  ["HF",  1.78, "polar",     "polar",          HB,     0, REALLY_COVALENT],
-  ["HCl", 0.96, "polar",     "polar",          DIPOLE, 0],
-  ["NO",  0.40, "polar",     "polar",          DIPOLE, 0],
-  ["H2S", 0.38, "non-polar", "slightly polar", DIPOLE, 2],
-  ["SO2", 0.86, "polar",     "polar",          DIPOLE, 1],
-  ["CO2", 0.89, "polar",     "non-polar",      LONDON, 0],
-  ["BF3", 1.94, "polar",     "non-polar",      LONDON, 0, REALLY_COVALENT],
-  ["CH4", 0.35, "non-polar", "non-polar",      LONDON, 0],
+  ["H2O", 1.24, "polar",     "polar",          HB,     2, "", "single"],
+  ["NH3", 0.84, "polar",     "polar",          HB,     1, "", "single"],
+  ["HF",  1.78, "polar",     "polar",          HB,     0, REALLY_COVALENT, "single"],
+  ["HCl", 0.96, "polar",     "polar",          DIPOLE, 0, "", "single"],
+  ["NO",  0.40, "polar",     "polar",          DIPOLE, 0, "", "double"],
+  ["H2S", 0.38, "non-polar", "slightly polar", DIPOLE, 2, "", "single"],
+  ["SO2", 0.86, "polar",     "polar",          DIPOLE, 1, "", "double"],
+  ["CO2", 0.89, "polar",     "non-polar",      LONDON, 0, "", "double"],
+  ["BF3", 1.94, "polar",     "non-polar",      LONDON, 0, REALLY_COVALENT, "single"],
+  ["CH4", 0.35, "non-polar", "non-polar",      LONDON, 0, "", "single"],
   ["H2",  0,    "non-polar", "non-polar",      LONDON, 0, "", "single"],
   ["N2",  0,    "non-polar", "non-polar",      LONDON, 0, "", "triple"],
   ["O2",  0,    "non-polar", "non-polar",      LONDON, 0, "", "double"],
@@ -174,6 +174,16 @@ for (const formula of ["KrO2", "KrO3", "KrO4", "KrF2", "OS3", "OSe3"]) {
 // These must still work.
 for (const [formula, shape] of [["SO3", "trigonal planar"], ["OF2", "v-shape"], ["H2O", "v-shape"]]) {
   check(formula + " still works", analyse(formula).shape === shape, analyse(formula).shape);
+}
+
+console.log("\nBOND TYPES");
+const bondTypeTests = [
+  ["H2", "single"], ["HCl", "single"], ["HF", "single"], ["O2", "double"], ["NO", "double"],
+  ["N2", "triple"], ["CO", "triple"], ["CO2", "double"], ["SO2", "double"], ["SO3", "double"],
+  ["H2O", "single"], ["NH3", "single"], ["CH4", "single"]
+];
+for (const [formula, bond] of bondTypeTests) {
+  check(formula, analyse(formula).bond === bond, analyse(formula).bond);
 }
 
 console.log("\n" + (total - failures) + " of " + total + " passed");

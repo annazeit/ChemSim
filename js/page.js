@@ -45,7 +45,7 @@ function showResults(result) {
     lines.push(result.message);
   } else {
     lines.push("Shape: " + result.shape);
-    if (result.bond) lines.push("Bond type: " + result.bond);
+    if (result.twoAtoms) lines.push("Bond type: " + result.bond);
     if (!result.twoAtoms) {
       lines.push("Bond angle: " + result.angleText);
       const doubles = result.doubleBonds ? " (" + result.doubleBonds + " double bonds)" : "";
