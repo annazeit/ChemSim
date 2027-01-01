@@ -11,7 +11,10 @@ export function startPage(onResult) {
   // Runs just before typed or pasted text goes in. If it has digits, put in the
   // subscript version instead. execCommand is an old command, but it is the only
   // way to change the text that still lets Ctrl+Z undo it.
+  // Many Android keyboards keep sending the whole word again as you type it
+  // ("composing"). Changing the text then would double it, so leave it alone.
   input.addEventListener("beforeinput", event => {
+    if (event.isComposing) return;
     if (!event.data || !/\d/.test(event.data)) return;
     const worked = document.execCommand("insertText", false, toSubscripts(event.data));
     if (worked) event.preventDefault();   // don't put the normal digits in as well
@@ -19,7 +22,13 @@ export function startPage(onResult) {
 
   // Runs every time the text changes. This is a backup, for any digits that
   // got past the code above.
-  input.addEventListener("input", () => {
+  input.addEventListener("input", event => {
+    if (!event.isComposing) changeDigits();
+  });
+  // Runs when an Android keyboard has finished with a word.
+  input.addEventListener("compositionend", changeDigits);
+
+  function changeDigits() {
     if (!/\d/.test(input.value)) return;
     // Changing the text moves the cursor to the end, so remember where it was
     // and put it back. "3" and "₃" are both one character long, so the
@@ -27,11 +36,17 @@ export function startPage(onResult) {
     const cursor = input.selectionStart;
     input.value = toSubscripts(input.value);
     input.setSelectionRange(cursor, cursor);
-  });
+  }
 
   // Runs when "Show" is clicked or Enter is pressed.
   document.getElementById("form").addEventListener("submit", event => {
     event.preventDefault();   // stop the browser reloading the page
+    // Normal digits here mean an Android keyboard is still on the word. Leaving
+    // the box and coming back makes it finish, so the subscripts appear.
+    if (/\d/.test(input.value)) {
+      input.blur();
+      input.focus();
+    }
     const result = analyse(input.value);
     showResults(result);
     onResult(result);
